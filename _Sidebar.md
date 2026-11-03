@@ -1,7 +1,7 @@
 **[Home](Home)**
-
+ 
 **Getting started**
-
+ 
 - [00 ‐ Installation and Setup](00-‐-Installation-and-Setup)
   - [Install VS Code](00-‐-Installation-and-Setup#1-install-visual-studio-code)
   - [Extensions](00-‐-Installation-and-Setup#2-get-the-project-and-install-vs-code-extensions)
@@ -14,15 +14,15 @@
   - [Build](01-‐-Blink-an-LED#4-build-the-firmware)
   - [Flash and monitor](01-‐-Blink-an-LED#5-flash-the-teensy-and-watch-the-output)
   - [Troubleshooting](01-‐-Blink-an-LED#8-troubleshooting)
-
 **Scripts** (in `submodule/legs`)
-
-1. `01_setup` once
-2. `02_build`
-3. `03_flash`
-
+ 
+- `01_setup` (once)
+- `02_build`
+- `03_clean_build`
+- `04_flash`
 **Links**
-
+ 
 - [Main project](https://github.com/artorias961/Robotic-Dog)
 - [Zephyr docs](https://docs.zephyrproject.org/latest/)
 - [Teensy 4 in Zephyr](https://docs.zephyrproject.org/latest/boards/pjrc/teensy4/doc/index.html)
+ 
