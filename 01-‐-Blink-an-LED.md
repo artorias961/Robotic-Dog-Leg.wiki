@@ -7,14 +7,15 @@ The steps are the same on Linux and Windows. Only the way you call a script chan
  
 ## 1. What the test firmware does
  
-- Blinks the Teensy's orange LED (pin 13): on for half a second, off for half a second.
+- Blinks the Teensy's onboard orange LED (the board's `led0`): on for half a second, off for half a second.
 - Every 2 seconds, logs the uptime and the angle of each of the four legs to a USB serial port.
 - Is compiled as **C++20**. It uses C++20 designated initializers and `std::span`, and a `static_assert` stops the build if C++20 is not enabled.
+
 | File             | Purpose                                                                                     |
 |------------------|---------------------------------------------------------------------------------------------|
 | `CMakeLists.txt` | Connects the application to Zephyr's build system                                           |
-| `prj.conf`       | Zephyr settings: C++20, the full C++ standard library, the LED, logging, and the USB console |
-| `app.overlay`    | Devicetree change that sends the console to the Teensy's USB port instead of pins 0 and 1   |
+| `prj.conf`       | Zephyr settings: C++20, the full C++ standard library, the hardware floating-point unit, the LED, logging, and the USB console |
+| `app.overlay`    | Devicetree change that sends the console to the Teensy's USB port instead of the board's default console UART |
 | `src/main.cpp`   | The firmware: blink the LED and log the legs                                                |
 | `scripts/`       | Setup, build, flash, and serial monitor scripts                                             |
  
@@ -29,7 +30,7 @@ CONFIG_REQUIRES_FULL_LIBCPP=y
 ## 2. Open the firmware folder
  
 > [!CAUTION]
-> **No spaces in the project path.** Zephyr cannot build an application whose path contains a space anywhere. A checkout under `...\OneDrive\Desktop\Robotic Dog\` fails; `C:\dev\Robotic-Dog\` or `~/dev/Robotic-Dog/` works. Keep the checkout out of OneDrive/Dropbox as well, because the build folder holds thousands of files. See [Zephyr's application development guide](https://docs.zephyrproject.org/latest/develop/application/index.html).
+> **No spaces in the project path.** Zephyr v4.4.0 cannot build this firmware from a path that contains a space: the devicetree step stops at the space. A checkout under `...\OneDrive\Desktop\Robotic Dog\` fails; `C:\dev\Robotic-Dog\` or `~/dev/Robotic-Dog/` works. Keep the checkout out of OneDrive/Dropbox as well, because the build folder holds thousands of files. The scripts check the path and stop with an error before building.
  
 Open a terminal in the firmware folder of your cloned project:
  
@@ -66,10 +67,11 @@ The setup script:
  
 1. Checks that the project path has no spaces.
 2. Saves the workspace path for the other scripts in `scripts/.workspace` (not committed) and sets `ZEPHYR_BASE` for new terminals.
-3. Checks `west`, the Zephyr SDK, and `pyserial`.
+3. Checks `west`, Python 3.12+, the Zephyr SDK, and `pyserial` (and installs `pyserial` if it is missing).
 4. Looks for `teensy_loader_cli`, the command-line tool that flashes the Teensy.
    - **Windows:** if it is missing, answer **Y** and the script compiles PJRC's source with the compiler in the main project's `tools/mingw64/`, saving it to `scripts/bin/`.
-   - **Linux:** on Ubuntu/Debian the 00 installer already installed `teensy-loader-cli`; on Fedora, Arch, or Tumbleweed install it from your package manager. The script also offers to add you to the `dialout` group so the serial monitor can open `/dev/ttyACM*`. Log out and back in afterwards.
+   - **Linux:** on Ubuntu/Debian the 00 installer already installed `teensy-loader-cli`; on Fedora, Arch, or Tumbleweed install it from your package manager. The script also offers to add you to the `dialout` group so the serial monitor can open `/dev/ttyACM*`. Log out and back in afterwards. It also checks PJRC's USB rules, which the 00 installer installs.
+
 It is safe to run the setup script again at any time.
  
 ## 4. Build the firmware
@@ -84,7 +86,7 @@ A successful build ends with:
 Build OK: .../submodule/legs/build/zephyr/zephyr.hex
 ```
  
-The first build compiles Zephyr itself and takes a few minutes. Later builds only recompile what changed. If the build fails, scroll up to the **first** line containing `error`; later errors are usually caused by that one.
+The first build compiles Zephyr itself and takes a few minutes. Later builds only recompile what changed. The build prints one expected warning, `USBD_CDC_ACM_LOG_LEVEL forced to LOG_LEVEL_NONE`: the USB serial port is the console, so Zephyr turns off that driver's own log messages to avoid an endless loop. If the build fails, scroll up to the **first** line containing `error`; later errors are usually caused by that one.
  
 > [!TIP]
 > After editing `prj.conf` or `app.overlay`, run a clean full build: `scripts\03_clean_build.bat` or `bash scripts/03_clean_build.sh`. It deletes the old build output and rebuilds everything.
@@ -146,7 +148,7 @@ In `src/main.cpp`, change `k_msleep(500);` to `k_msleep(100);`, then run `04_fla
 | `Zephyr cannot build from a folder path that contains spaces`  | Clone or move the project to a path without spaces, such as `C:\dev\Robotic-Dog`, then run `01_setup` again.                                           |
 | `No Zephyr workspace found`                                    | Run `01_setup` and enter the workspace path from 00.                                                                                                   |
 | CMake reports that Python is too old                           | Zephyr v4.4.0 requires **Python 3.12+**. Recreate the workspace environment with a suitable Python (see 00, section 3).                                |
-| `teensy_loader_cli was not found`                              | Run `01_setup` again (Windows: answer **Y**). On Linux, run `sudo apt install teensy-loader-cli`. Or open `build/zephyr/zephyr.hex` in PJRC's Teensy Loader and press the button. |
+| `teensy_loader_cli not found` (Linux) or `teensy_loader_cli was not found` (Windows) | Run `01_setup` again (Windows: answer **Y**). On Linux, run `sudo apt install teensy-loader-cli`. Or open `build/zephyr/zephyr.hex` in PJRC's Teensy Loader and press the button. |
 | Flashing waits and never finishes                              | Press the program button. Use a USB **data** cable, not a charge-only cable. Close PJRC's Teensy Loader application.                                    |
 | No port is marked as the Teensy                                | Wait a few seconds and type `r`. Check the cable. On Linux, confirm you are in the `dialout` group, then log out and back in.                           |
 | The monitor opens but shows nothing                            | Wait 2 seconds; the firmware logs every 2 seconds. If the orange LED is not blinking, flash again.                                                     |
