@@ -64,10 +64,10 @@ After installation, reopen your terminal so the `code` command is available. See
 
 ## 2. Get the project and install VS Code extensions
 
-Install Git if needed, then clone the project:
+Install Git if needed, then clone the project **with its submodule** into a folder whose path has no spaces and is outside OneDrive/Dropbox, such as `C:\dev` or `~/dev`. The leg firmware does not build from a path with a space (see [01 ‐ Blink an LED](01-‐-Blink-an-LED#2-open-the-firmware-folder)).
 
 ```sh
-git clone https://github.com/artorias961/Robotic-Dog.git
+git clone --recurse-submodules https://github.com/artorias961/Robotic-Dog.git
 cd Robotic-Dog
 code .
 ```
@@ -103,10 +103,9 @@ Extension packs can install additional bundled extensions. An extension does not
 
 The desktop Intel/AMD compiler does not produce Teensy firmware. Teensy 4.1 uses an ARM Cortex-M7, so its firmware needs the Zephyr ARM toolchain.
 
-The main desktop project uses **C++20**. The planned leg firmware uses **C++23**, which must be enabled in the firmware application's Zephyr configuration; installing the SDK alone does not enable it.
+The main desktop project and the leg firmware both use **C++20**. The firmware selects it with `CONFIG_STD_CPP20=y` in its `prj.conf`; installing the SDK alone does not enable it.
 
-> [!IMPORTANT]
-> **Current installer limitation:** both Zephyr installer scripts still accept Python 3.10+, but their pinned Zephyr v4.4.0 requires Python 3.12+. Check the Python used by the workspace before building. The scripts' older Python check does not guarantee compatibility. See [Zephyr v4.4.0's Python requirement](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.0/cmake/modules/python.cmake).
+Both Zephyr installer scripts require **Python 3.12 or newer**, the minimum for their pinned Zephyr v4.4.0, and rebuild a workspace environment that was created with an older Python. See [Zephyr v4.4.0's Python requirement](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.0/cmake/modules/python.cmake).
 
 ## 4. Run the Zephyr + west installer
 
@@ -120,7 +119,7 @@ They prepare host tools, a Python virtual environment, `west`, Zephyr sources, P
 > [!WARNING]
 > **Allow disk space and time.** Zephyr, its modules, Python packages, SDK archives, extracted tools, and build output use several gigabytes. Reserve roughly **20 GB of free working space** as a planning allowance; actual usage varies. The first installation can take tens of minutes or longer depending on your network and computer. Keep the terminal open and wait for the final success message.
 
-Keep the **Zephyr workspace** outside OneDrive/Dropbox and use a path without spaces. The project checkout may be elsewhere; the installer workspace is a separate folder.
+Keep the **Zephyr workspace** outside OneDrive/Dropbox and use a path without spaces. The project checkout is a separate folder with the same rules: no spaces, and outside OneDrive/Dropbox.
 
 <details>
 <summary><strong>Linux</strong></summary>
