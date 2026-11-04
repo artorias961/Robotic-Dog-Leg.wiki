@@ -14,12 +14,14 @@
   - [Build](01-‐-Blink-an-LED#4-build-the-firmware)
   - [Flash and monitor](01-‐-Blink-an-LED#5-flash-the-teensy-and-watch-the-output)
   - [Troubleshooting](01-‐-Blink-an-LED#8-troubleshooting)
+
 **Scripts** (in `submodule/legs`)
  
 - `01_setup` (once)
 - `02_build`
 - `03_clean_build`
 - `04_flash`
+
 **Links**
  
 - [Main project](https://github.com/artorias961/Robotic-Dog)
