@@ -1,4 +1,4 @@
-Build the project's own Zephyr firmware for the Teensy 4.1, flash it with the project scripts, and read its log output over USB. Where [00 ‐ Installation and Setup](00-‐-Installation-and-Setup) tested Zephyr's Blinky sample, this page tests the leg firmware in `submodule/legs`.
+This is the first test for every new team member: build the blink firmware with the project scripts, flash it to a Teensy 4.1, and check that it works. **Pass this page before you work on anything else.**
  
 The steps are the same on Linux and Windows. Only the way you call a script changes: `scripts\NAME.bat` in Command Prompt, `bash scripts/NAME.sh` on Linux.
  
@@ -7,25 +7,16 @@ The steps are the same on Linux and Windows. Only the way you call a script chan
  
 ## 1. What the test firmware does
  
-- Blinks the Teensy's onboard orange LED (the board's `led0`): on for half a second, off for half a second.
-- Every 2 seconds, logs the uptime and the angle of each of the four legs to a USB serial port.
-- Is compiled as **C++20**. It uses C++20 designated initializers and `std::span`, and a `static_assert` stops the build if C++20 is not enabled.
-
+- Turns the Teensy's orange LED on for half a second, then off for half a second, forever.
+- Prints one line on the USB serial port each time the LED changes.
+- Is built as **C++20**. A `static_assert` stops the build if C++20 is not turned on.
 | File             | Purpose                                                                                     |
 |------------------|---------------------------------------------------------------------------------------------|
-| `CMakeLists.txt` | Connects the application to Zephyr's build system                                           |
-| `prj.conf`       | Zephyr settings: C++20, the full C++ standard library, the hardware floating-point unit, the LED, logging, and the USB console |
-| `app.overlay`    | Devicetree change that sends the console to the Teensy's USB port instead of the board's default console UART |
-| `src/main.cpp`   | The firmware: blink the LED and log the legs                                                |
+| `src/main.cpp`   | The blink test, about 35 lines                                                              |
+| `prj.conf`       | Zephyr settings: C++20, the full C++ standard library, the hardware floating-point unit, the LED, and the USB console |
+| `app.overlay`    | Sends the console to the Teensy's USB port instead of the board's default console UART      |
+| `CMakeLists.txt` | Connects the firmware to Zephyr's build system                                              |
 | `scripts/`       | Setup, build, flash, and serial monitor scripts                                             |
- 
-The C++ settings in `prj.conf` are:
- 
-```
-CONFIG_CPP=y
-CONFIG_STD_CPP20=y
-CONFIG_REQUIRES_FULL_LIBCPP=y
-```
  
 ## 2. Open the firmware folder
  
@@ -71,7 +62,6 @@ The setup script:
 4. Looks for `teensy_loader_cli`, the command-line tool that flashes the Teensy.
    - **Windows:** if it is missing, answer **Y** and the script compiles PJRC's source with the compiler in the main project's `tools/mingw64/`, saving it to `scripts/bin/`.
    - **Linux:** on Ubuntu/Debian the 00 installer already installed `teensy-loader-cli`; on Fedora, Arch, or Tumbleweed install it from your package manager. The script also offers to add you to the `dialout` group so the serial monitor can open `/dev/ttyACM*`. Log out and back in afterwards. It also checks PJRC's USB rules, which the 00 installer installs.
-
 It is safe to run the setup script again at any time.
  
 ## 4. Build the firmware
@@ -86,7 +76,7 @@ A successful build ends with:
 Build OK: .../submodule/legs/build/zephyr/zephyr.hex
 ```
  
-The first build compiles Zephyr itself and takes a few minutes. Later builds only recompile what changed. The build prints one expected warning, `USBD_CDC_ACM_LOG_LEVEL forced to LOG_LEVEL_NONE`: the USB serial port is the console, so Zephyr turns off that driver's own log messages to avoid an endless loop. If the build fails, scroll up to the **first** line containing `error`; later errors are usually caused by that one.
+The first build compiles Zephyr itself and takes a few minutes. Later builds only recompile what changed. If the build fails, scroll up to the **first** line containing `error`; later errors are usually caused by that one.
  
 > [!TIP]
 > After editing `prj.conf` or `app.overlay`, run a clean full build: `scripts\03_clean_build.bat` or `bash scripts/03_clean_build.sh`. It deletes the old build output and rebuilds everything.
@@ -102,7 +92,7 @@ The first build compiles Zephyr itself and takes a few minutes. Later builds onl
  
 1. The script builds anything that changed.
 2. When it prints **Press the button on the Teensy now**, press the Teensy's program button. The red LED blinks while the bootloader runs, then the script flashes and restarts the board.
-3. The orange LED starts blinking once a second. **This is the pass condition for the LED test.**
+3. The orange LED starts blinking: half a second on, half a second off.
 4. The script lists the serial ports. The Teensy's port is marked `<-- Teensy (Zephyr firmware)`; press **Enter** to open it.
 ```
 Serial ports:
@@ -112,20 +102,21 @@ Serial ports:
 Choose a port number [1]:
 ```
  
-On Linux the port appears as `/dev/ttyACM0`. Every 2 seconds the firmware logs output similar to:
+On Linux the port appears as `/dev/ttyACM0`. The monitor then shows one line each time the LED changes:
  
 ```
-[00:00:06.000,000] <inf> legs: uptime 6000 ms, legs:
-[00:00:06.000,000] <inf> legs:   front-left: 0 deg
-[00:00:06.000,000] <inf> legs:   front-right: 0 deg
-[00:00:06.000,000] <inf> legs:   back-left: 0 deg
-[00:00:06.000,000] <inf> legs:   back-right: 0 deg
+LED on  (6000 ms)
+LED off (6500 ms)
+LED on  (7000 ms)
+LED off (7500 ms)
 ```
+ 
+The number is the time since the Teensy started, in milliseconds, so it goes up by about 500 on every line. Your numbers will be different.
  
 Quit the monitor with **Ctrl+]**.
  
 > [!NOTE]
-> The Teensy is flashed through its bootloader button, not through a COM port. The COM port is only where the log output appears. Messages printed before the monitor connects, such as the startup line, can be missed; that is expected.
+> The Teensy is flashed through its bootloader button, not through a COM port. The COM port only shows the printed lines. Lines printed before the monitor opens are not shown; that is expected.
  
 ## 6. Open the serial monitor without flashing
  
@@ -137,9 +128,15 @@ Activate the workspace environment as in 00, then start the monitor:
  
 Type a number to choose a port, `r` to refresh the list, or `0` to skip.
  
-## 7. Try a change
+## 7. Make a change
  
-In `src/main.cpp`, change `k_msleep(500);` to `k_msleep(100);`, then run `04_flash` again. The LED blinks five times faster, and the log lines arrive faster too, because the firmware logs on every fourth LED toggle.
+This shows that your own edit gets built and flashed. In `src/main.cpp`, change
+ 
+```cpp
+constexpr int kBlinkMs = 500;
+```
+ 
+to `100`, then run `04_flash` again. The LED blinks five times faster, and the time in each line goes up by about 100 instead of 500.
  
 ## 8. Troubleshooting
  
@@ -151,9 +148,23 @@ In `src/main.cpp`, change `k_msleep(500);` to `k_msleep(100);`, then run `04_fla
 | `teensy_loader_cli not found` (Linux) or `teensy_loader_cli was not found` (Windows) | Run `01_setup` again (Windows: answer **Y**). On Linux, run `sudo apt install teensy-loader-cli`. Or open `build/zephyr/zephyr.hex` in PJRC's Teensy Loader and press the button. |
 | Flashing waits and never finishes                              | Press the program button. Use a USB **data** cable, not a charge-only cable. Close PJRC's Teensy Loader application.                                    |
 | No port is marked as the Teensy                                | Wait a few seconds and type `r`. Check the cable. On Linux, confirm you are in the `dialout` group, then log out and back in.                           |
-| The monitor opens but shows nothing                            | Wait 2 seconds; the firmware logs every 2 seconds. If the orange LED is not blinking, flash again.                                                     |
+| The monitor opens but shows nothing                            | A line should appear every half second. If the orange LED is not blinking either, flash again.                                                         |
+| The LED did not speed up after the change in section 7         | Check that you saved `src/main.cpp`, then run `04_flash` again and watch for `Build OK`.                                                               |
 | Build errors after editing `prj.conf` or `app.overlay`         | Run `03_clean_build`.                                                                                                                                  |
  
-## 9. Next steps
+## 9. Pass or stop
  
-When the orange LED blinks and the log output appears, the toolchain, board target, flashing, and USB console all work with the project's own firmware. The leg-control code can now be built on top of this application.
+Check all three:
+ 
+| Check          | Pass when                                                              |
+|----------------|------------------------------------------------------------------------|
+| LED            | The orange LED blinks: half a second on, half a second off             |
+| Serial monitor | `LED on` and `LED off` lines appear, with the time going up by about 500 |
+| Your change    | After section 7, the LED blinks faster and the time goes up by about 100 |
+ 
+> [!CAUTION]
+> **Did any check fail? Stop here.** Do not start on the leg firmware or the other pages; none of them will work on your computer until this test passes. Work through section 8, and if that does not fix it, send the team your full script output and describe what the LED does.
+ 
+> [!TIP]
+> **All three passed?** Your computer can build, flash, and talk to a Teensy 4.1 with Zephyr and C++20. Set `kBlinkMs` back to `500` (do not commit the test change), then continue with the project code and the rest of the [Robotic-Dog wiki](https://github.com/artorias961/Robotic-Dog/wiki).
+ 
