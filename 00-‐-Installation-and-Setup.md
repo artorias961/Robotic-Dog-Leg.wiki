@@ -1,159 +1,270 @@
-Build the project's own Zephyr firmware for the Teensy 4.1, flash it with the project scripts, and read its log output over USB. Where [00 ‐ Installation and Setup](00-‐-Installation-and-Setup) tested Zephyr's Blinky sample, this page tests the leg firmware in `submodule/legs`.
- 
-The steps are the same on Linux and Windows. Only the way you call a script changes: `scripts\NAME.bat` in Command Prompt, `bash scripts/NAME.sh` on Linux.
- 
-> [!IMPORTANT]
-> Finish [00 ‐ Installation and Setup](00-‐-Installation-and-Setup) first, including its Blinky test. This page uses the same Zephyr workspace (`C:\zephyr` or `~/zephyr`).
- 
-## 1. What the test firmware does
- 
-- Blinks the Teensy's onboard orange LED (the board's `led0`): on for half a second, off for half a second.
-- Every 2 seconds, logs the uptime and the angle of each of the four legs to a USB serial port.
-- Is compiled as **C++20**. It uses C++20 designated initializers and `std::span`, and a `static_assert` stops the build if C++20 is not enabled.
 
-| File             | Purpose                                                                                     |
-|------------------|---------------------------------------------------------------------------------------------|
-| `CMakeLists.txt` | Connects the application to Zephyr's build system                                           |
-| `prj.conf`       | Zephyr settings: C++20, the full C++ standard library, the hardware floating-point unit, the LED, logging, and the USB console |
-| `app.overlay`    | Devicetree change that sends the console to the Teensy's USB port instead of the board's default console UART |
-| `src/main.cpp`   | The firmware: blink the LED and log the legs                                                |
-| `scripts/`       | Setup, build, flash, and serial monitor scripts                                             |
- 
-The C++ settings in `prj.conf` are:
- 
-```
-CONFIG_CPP=y
-CONFIG_STD_CPP20=y
-CONFIG_REQUIRES_FULL_LIBCPP=y
-```
- 
-## 2. Open the firmware folder
- 
-> [!CAUTION]
-> **No spaces in the project path.** Zephyr v4.4.0 cannot build this firmware from a path that contains a space: the devicetree step stops at the space. A checkout under `...\OneDrive\Desktop\Robotic Dog\` fails; `C:\dev\Robotic-Dog\` or `~/dev/Robotic-Dog/` works. Keep the checkout out of OneDrive/Dropbox as well, because the build folder holds thousands of files. The scripts check the path and stop with an error before building.
- 
-Open a terminal in the firmware folder of your cloned project:
- 
-```
-cd Robotic-Dog/submodule/legs
-```
- 
-If the folder is empty, fetch the submodule from the project root with `git submodule update --init --recursive`.
- 
-Run every command on this page from `submodule/legs`.
- 
-## 3. Run the setup script (once)
- 
-The scripts are numbered in the order you use them:
- 
-| Script                 | When to run it                                    |
-|------------------------|---------------------------------------------------|
-| `00_env`               | Never directly. The other scripts use this helper |
-| `01_setup`             | Once per computer                                 |
-| `02_build`             | After every code change; rebuilds only what changed |
-| `03_clean_build`       | After editing `prj.conf` or `app.overlay`; rebuilds everything |
-| `04_flash`             | To program the board and open the serial monitor  |
-| `05_serial_monitor.py` | To watch the output without flashing              |
- 
-Run the setup script:
- 
-| Windows (Command Prompt) | Linux                     |
-|--------------------------|---------------------------|
-| `scripts\01_setup.bat`   | `bash scripts/01_setup.sh` |
- 
-When it asks for the **Zephyr workspace folder**, press **Enter** to accept the default (`C:\zephyr` or `~/zephyr`), or type the path you used in 00.
- 
-The setup script:
- 
-1. Checks that the project path has no spaces.
-2. Saves the workspace path for the other scripts in `scripts/.workspace` (not committed) and sets `ZEPHYR_BASE` for new terminals.
-3. Checks `west`, Python 3.12+, the Zephyr SDK, and `pyserial` (and installs `pyserial` if it is missing).
-4. Looks for `teensy_loader_cli`, the command-line tool that flashes the Teensy.
-   - **Windows:** if it is missing, answer **Y** and the script compiles PJRC's source with the compiler in the main project's `tools/mingw64/`, saving it to `scripts/bin/`.
-   - **Linux:** on Ubuntu/Debian the 00 installer already installed `teensy-loader-cli`; on Fedora, Arch, or Tumbleweed install it from your package manager. The script also offers to add you to the `dialout` group so the serial monitor can open `/dev/ttyACM*`. Log out and back in afterwards. It also checks PJRC's USB rules, which the 00 installer installs.
+Set up Visual Studio Code, install the project extensions, and prepare a Zephyr development environment for the Teensy 4.1.
 
-It is safe to run the setup script again at any time.
- 
-## 4. Build the firmware
- 
-| Windows (Command Prompt) | Linux                     |
-|--------------------------|---------------------------|
-| `scripts\02_build.bat`   | `bash scripts/02_build.sh` |
- 
-A successful build ends with:
- 
+Use the expandable **Linux** and **Windows** sections below.
+
+
+## 1. Install Visual Studio Code
+
+<details>
+<summary><strong>Linux — Ubuntu, Fedora, Arch Linux, and openSUSE Tumbleweed</strong></summary>
+
+### Ubuntu
+
+Ubuntu **24.04 LTS or newer** is recommended for this setup. Download the **Debian/Ubuntu `.deb` package** from the [official VS Code downloads page](https://code.visualstudio.com/Download).
+
+Open the downloaded package with your software installer, or run this from the folder containing it:
+
+```bash
+sudo apt install ./code_*.deb
 ```
-Build OK: .../submodule/legs/build/zephyr/zephyr.hex
+
+### Fedora
+
+Download the **RPM package** from the [official VS Code downloads page](https://code.visualstudio.com/Download). From the download folder, run:
+
+```bash
+sudo dnf install ./code-*.x86_64.rpm
 ```
- 
-The first build compiles Zephyr itself and takes a few minutes. Later builds only recompile what changed. The build prints one expected warning, `USBD_CDC_ACM_LOG_LEVEL forced to LOG_LEVEL_NONE`: the USB serial port is the console, so Zephyr turns off that driver's own log messages to avoid an endless loop. If the build fails, scroll up to the **first** line containing `error`; later errors are usually caused by that one.
- 
-> [!TIP]
-> After editing `prj.conf` or `app.overlay`, run a clean full build: `scripts\03_clean_build.bat` or `bash scripts/03_clean_build.sh`. It deletes the old build output and rebuilds everything.
- 
-## 5. Flash the Teensy and watch the output
- 
+
+### Arch Linux
+
+The Microsoft binary is available through the community-maintained AUR package [`visual-studio-code-bin`](https://aur.archlinux.org/packages/visual-studio-code-bin). Follow the [Arch AUR installation instructions](https://wiki.archlinux.org/title/Arch_User_Repository#Installing_and_upgrading_packages). If you already use `yay`, you can run:
+
+```bash
+yay -S visual-studio-code-bin
+```
+
+### openSUSE Tumbleweed
+
+Download the **RPM package** from the [official VS Code downloads page](https://code.visualstudio.com/Download). From the download folder, run:
+
+```bash
+sudo zypper install ./code-*.x86_64.rpm
+```
+
+These package commands assume that folder contains only the VS Code package you intend to install. The RPM examples target Intel/AMD x86-64.
+
+For repository-based installation and updates, see [Microsoft's Linux installation guide](https://code.visualstudio.com/docs/setup/linux).
+
+</details>
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+Download and run the **Windows User Installer** from the [official VS Code downloads page](https://code.visualstudio.com/Download), or install with WinGet:
+
+```bat
+winget install --id Microsoft.VisualStudioCode --exact --source winget
+```
+
+After installation, reopen your terminal so the `code` command is available. See [Microsoft's Windows installation guide](https://code.visualstudio.com/docs/setup/windows).
+
+</details>
+
+## 2. Get the project and install VS Code extensions
+
+Install Git if needed, then clone the project **with its submodule** into a folder whose path has no spaces and is outside OneDrive/Dropbox, such as `C:\dev` or `~/dev`. The leg firmware does not build from a path with a space (see [01 ‐ Blink an LED](01-‐-Blink-an-LED#2-open-the-firmware-folder)).
+
+```sh
+git clone --recurse-submodules https://github.com/artorias961/Robotic-Dog.git
+cd Robotic-Dog
+code .
+```
+
+Alternatively, use **File → Open Folder** in VS Code and select the cloned `Robotic-Dog` folder.
+
+### Find the recommended extensions
+
+The extension IDs are the same on Linux and Windows, so separate platform instructions are unnecessary:
+
+1. Open **Extensions** with **Ctrl+Shift+X**.
+2. Search for `@recommended`.
+3. Look under **Workspace Recommendations** and install the recommended extensions.
+
+The list is maintained in [`.vscode/extensions.json`](https://github.com/artorias961/Robotic-Dog/blob/main/.vscode/extensions.json). Recommendations do **not** install automatically.
+
+| Extension | Purpose |
+| --- | --- |
+| C/C++ | IntelliSense, code navigation, and C/C++ debugger integration |
+| CMake Tools | Configure and build the desktop CMake project |
+| GitLens | Git history and code authorship tools |
+| Other workspace recommendations | Additional C/C++ and Git tooling selected for this project |
+
+Extension packs can install additional bundled extensions. An extension does not replace Python, a compiler, or the Zephyr SDK.
+
+## 3. Prepare Python and the compilers
+
+| Component | Linux | Windows |
+| --- | --- | --- |
+| Python | Often already installed, but verify the version. Zephyr v4.4.0 requires **Python 3.12+**; Python 3.12 is a suitable baseline. | The installer looks for an existing Python and can install Python 3.12 using WinGet. It creates a workspace-local virtual environment. |
+| Desktop GCC/G++ | Available through the distribution's package manager; **not guaranteed to be installed by default**. | The desktop CMake preset uses the portable compiler in `tools/mingw64/`. |
+| Teensy firmware compiler | The installer downloads the Zephyr SDK's `arm-zephyr-eabi` toolchain. | The installer downloads the Zephyr SDK's `arm-zephyr-eabi` toolchain. |
+
+The desktop Intel/AMD compiler does not produce Teensy firmware. Teensy 4.1 uses an ARM Cortex-M7, so its firmware needs the Zephyr ARM toolchain.
+
+The main desktop project and the leg firmware both use **C++20**. The firmware selects it with `CONFIG_STD_CPP20=y` in its `prj.conf`; installing the SDK alone does not enable it.
+
+Both Zephyr installer scripts require **Python 3.12 or newer**, the minimum for their pinned Zephyr v4.4.0, and rebuild a workspace environment that was created with an older Python. See [Zephyr v4.4.0's Python requirement](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.0/cmake/modules/python.cmake).
+
+## 4. Run the Zephyr + west installer
+
+**Start with the project's installer script for your operating system.** The scripts are in [`tools/zephyr_west/`](https://github.com/artorias961/Robotic-Dog/tree/main/tools/zephyr_west):
+
+- **Linux:** `installer_west.sh`
+- **Windows:** `installer_west.bat`
+
+They prepare host tools, a Python virtual environment, `west`, Zephyr sources, Python dependencies, and the ARM SDK toolchain. If installation stops because a dependency is missing, install that dependency and rerun the same script.
+
+> [!WARNING]
+> **Allow disk space and time.** Zephyr, its modules, Python packages, SDK archives, extracted tools, and build output use several gigabytes. Reserve roughly **20 GB of free working space** as a planning allowance; actual usage varies. The first installation can take tens of minutes or longer depending on your network and computer. Keep the terminal open and wait for the final success message.
+
+Keep the **Zephyr workspace** outside OneDrive/Dropbox and use a path without spaces. The project checkout is a separate folder with the same rules: no spaces, and outside OneDrive/Dropbox.
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+### Before running
+
+- Use a normal user account with access to `sudo`; do not start the entire script with `sudo`.
+- Verify that Python is **3.12 or newer**. On Ubuntu 22.04, the default Python 3.10 is too old for the pinned Zephyr release; Ubuntu 24.04 is the simpler starting point.
+- On Ubuntu/Debian, the script installs dependencies using APT.
+- On **Fedora, Arch, and Tumbleweed**, the current script does not install host packages automatically. If it reports missing dependencies, install those packages using DNF, Pacman, or Zypper, then rerun the script. See [Zephyr's Linux host dependency guide](https://docs.zephyrproject.org/latest/develop/getting_started/installation_linux.html) for Fedora/Arch; use the corresponding distribution packages on Tumbleweed.
+
+The host tools include Git, CMake, Ninja, gperf, the Devicetree compiler (`dtc`), Wget, Python with pip/venv support, and the supporting build libraries described in that guide.
+
+### Run from the cloned project folder
+
+```bash
+python3 --version
+bash tools/zephyr_west/installer_west.sh "$HOME/zephyr"
+```
+
+The default workspace is `~/zephyr`. The installer creates its virtual environment at `~/zephyr/.venv`. It also attempts to install PJRC's USB permission rules for flashing a Teensy without running the loader as root.
+
+If installation stops because Wget is missing, install it with your distribution's package manager, or run the project's Wget installer, then rerun the Zephyr installer:
+
+```bash
+bash tools/wget/install_wget.sh
+bash tools/zephyr_west/installer_west.sh "$HOME/zephyr"
+```
+
+In each new terminal, activate the environment before using west:
+
+```bash
+source "$HOME/zephyr/.venv/bin/activate"
+python --version
+west --version
+```
+
+Confirm that the activated environment reports Python **3.12+**. If it reports 3.10 or 3.11, stop and recreate the workspace environment with a suitable Python before building.
+
+</details>
+
+<details>
+<summary><strong>Windows — Command Prompt</strong></summary>
+
+Use **Command Prompt**, including a Command Prompt terminal inside VS Code. WinGet must be available; install or update Microsoft's **App Installer** if it is missing. Package installations may request administrator approval.
+
+From the cloned project folder, run:
+
+```bat
+tools\zephyr_west\installer_west.bat C:\zephyr
+```
+
+The default workspace is `C:\zephyr`, with its Python virtual environment at `C:\zephyr\.venv`. Let the batch installer prepare the required host tools and ARM SDK.
+
+### If Wget fails to install
+
+If WinGet cannot install Wget, or reports **Installer hash does not match**, install Wget manually and rerun our script:
+
+1. Open the [Wget for Windows download page](https://eternallybored.org/misc/wget/).
+2. Download the **x64 EXE** for an Intel/AMD 64-bit Windows computer.
+3. Save the executable as **`wget.exe`** inside the project's **`tools\wget\`** folder. Keep the existing installer scripts in that folder.
+4. From the project root, run the Zephyr installer again:
+
+```bat
+tools\zephyr_west\installer_west.bat C:\zephyr
+```
+
+The script detects `tools\wget\wget.exe` and adds that folder to its own PATH. You do not need to add it to the Windows system PATH manually. For a WinGet hash mismatch, use this manual-download fallback rather than disabling checksum verification.
+
+If a newly installed command is not found, close the terminal, open a new Command Prompt, and rerun the installer. A package-manager error must be resolved before continuing.
+
+In every new Command Prompt, activate the environment:
+
+```bat
+call C:\zephyr\.venv\Scripts\activate.bat
+python --version
+west --version
+```
+
+Confirm that Python reports **3.12+**. The workspace-local virtual environment still depends on the Python installation that created it; the installer does not bundle a fully portable Windows Python distribution.
+
+If the script ends with **Press any key to continue**, that prompt only keeps its window open. Open a new Command Prompt and activate the environment there before running the commands in the next section.
+
+</details>
+
+If an existing workspace is on another Zephyr version, the current installers warn and continue. Verify the intended `v4.4.0` checkout rather than assuming that rerunning the installer changes versions. Also, an existing SDK directory does not prove that its ARM compiler installation completed; a successful sample build is the useful check.
+
+## 5. Final check — Teensy 4.1 Blinky test
+
 > [!CAUTION]
-> **Flashing replaces the firmware currently on the board.** Close PJRC's Teensy Loader application first; it and the script cannot use the board at the same time.
- 
-| Windows (Command Prompt) | Linux                     |
-|--------------------------|---------------------------|
-| `scripts\04_flash.bat`   | `bash scripts/04_flash.sh` |
- 
-1. The script builds anything that changed.
-2. When it prints **Press the button on the Teensy now**, press the Teensy's program button. The red LED blinks while the bootloader runs, then the script flashes and restarts the board.
-3. The orange LED starts blinking once a second. **This is the pass condition for the LED test.**
-4. The script lists the serial ports. The Teensy's port is marked `<-- Teensy (Zephyr firmware)`; press **Enter** to open it.
+> **TEENSY 4.1 TEST — flashing replaces the firmware currently on the board.** Use these commands for a Teensy **4.1**. If you have a different model, select its corresponding Zephyr board target. The Blinky example verifies the toolchain and board flashing; it is not the robotic dog's leg-control firmware.
+
+The commands below follow the installer's final instructions. If you chose a custom workspace, substitute that path.
+
+<details>
+<summary><strong>Linux — build and flash</strong></summary>
+
+```bash
+source "$HOME/zephyr/.venv/bin/activate"
+cd "$HOME/zephyr/zephyr"
+west build -p always -b teensy41 samples/basic/blinky
 ```
-Serial ports:
-  1) COM5           USB Serial Device (COM5)   <-- Teensy (Zephyr firmware)
-  r) refresh the list
-  0) skip - don't open a serial monitor
-Choose a port number [1]:
+
+After the build succeeds:
+
+1. Connect the Teensy 4.1 using a USB data cable.
+2. Press its program button to enter the bootloader.
+3. Run:
+
+```bash
+west flash
 ```
- 
-On Linux the port appears as `/dev/ttyACM0`. Every 2 seconds the firmware logs output similar to:
- 
+
+If USB access is denied, check that PJRC's udev rules were installed, then unplug and reconnect the board.
+
+</details>
+
+<details>
+<summary><strong>Windows — build and flash</strong></summary>
+
+In **Command Prompt**:
+
+```bat
+call C:\zephyr\.venv\Scripts\activate.bat
+cd /d C:\zephyr\zephyr
+west build -p always -b teensy41 samples\basic\blinky
 ```
-[00:00:06.000,000] <inf> legs: uptime 6000 ms, legs:
-[00:00:06.000,000] <inf> legs:   front-left: 0 deg
-[00:00:06.000,000] <inf> legs:   front-right: 0 deg
-[00:00:06.000,000] <inf> legs:   back-left: 0 deg
-[00:00:06.000,000] <inf> legs:   back-right: 0 deg
+
+After the build succeeds, connect the Teensy 4.1 using a USB data cable, press its program button, and run:
+
+```bat
+west flash
 ```
- 
-Quit the monitor with **Ctrl+]**.
- 
-> [!NOTE]
-> The Teensy is flashed through its bootloader button, not through a COM port. The COM port is only where the log output appears. Messages printed before the monitor connects, such as the startup line, can be missed; that is expected.
- 
-## 6. Open the serial monitor without flashing
- 
-Activate the workspace environment as in 00, then start the monitor:
- 
-| Windows (Command Prompt)                                                                | Linux                                                                        |
-|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| `call C:\zephyr\.venv\Scripts\activate.bat`<br>`python scripts\05_serial_monitor.py` | `source "$HOME/zephyr/.venv/bin/activate"`<br>`python scripts/05_serial_monitor.py` |
- 
-Type a number to choose a port, `r` to refresh the list, or `0` to skip.
- 
-## 7. Try a change
- 
-In `src/main.cpp`, change `k_msleep(500);` to `k_msleep(100);`, then run `04_flash` again. The LED blinks five times faster, and the log lines arrive faster too, because the firmware logs on every fourth LED toggle.
- 
-## 8. Troubleshooting
- 
-| Problem                                                        | What to do                                                                                                                                             |
-|----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Zephyr cannot build from a folder path that contains spaces`  | Clone or move the project to a path without spaces, such as `C:\dev\Robotic-Dog`, then run `01_setup` again.                                           |
-| `No Zephyr workspace found`                                    | Run `01_setup` and enter the workspace path from 00.                                                                                                   |
-| CMake reports that Python is too old                           | Zephyr v4.4.0 requires **Python 3.12+**. Recreate the workspace environment with a suitable Python (see 00, section 3).                                |
-| `teensy_loader_cli not found` (Linux) or `teensy_loader_cli was not found` (Windows) | Run `01_setup` again (Windows: answer **Y**). On Linux, run `sudo apt install teensy-loader-cli`. Or open `build/zephyr/zephyr.hex` in PJRC's Teensy Loader and press the button. |
-| Flashing waits and never finishes                              | Press the program button. Use a USB **data** cable, not a charge-only cable. Close PJRC's Teensy Loader application.                                    |
-| No port is marked as the Teensy                                | Wait a few seconds and type `r`. Check the cable. On Linux, confirm you are in the `dialout` group, then log out and back in.                           |
-| The monitor opens but shows nothing                            | Wait 2 seconds; the firmware logs every 2 seconds. If the orange LED is not blinking, flash again.                                                     |
-| Build errors after editing `prj.conf` or `app.overlay`         | Run `03_clean_build`.                                                                                                                                  |
- 
-## 9. Next steps
- 
-When the orange LED blinks and the log output appears, the toolchain, board target, flashing, and USB console all work with the project's own firmware. The leg-control code can now be built on top of this application.
+
+</details>
+
+### If west cannot find the Teensy loader
+
+Install or open the [PJRC Teensy Loader application](https://www.pjrc.com/teensy/loader.html) for your operating system. Open the generated file:
+
+- Linux: `~/zephyr/zephyr/build/zephyr/zephyr.hex`
+- Windows: `C:\zephyr\zephyr\build\zephyr\zephyr.hex`
+
+Press the Teensy's program button and use the loader to program the board. After successful flashing, the onboard LED should blink. See [Zephyr's Teensy board instructions](https://docs.zephyrproject.org/latest/boards/pjrc/teensy4/doc/index.html#programming-and-debugging).
+
+The Teensy USB bootloader provides flashing, not source-level hardware debugging. The desktop GDB configuration is separate from debugging firmware on the board.
+
+Once this test passes, the development environment is ready for the next step: configuring and building the actual Zephyr leg-firmware application.
