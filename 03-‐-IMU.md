@@ -1,4 +1,4 @@
-# IMU
+# Inertial Measurement Unit
 
 An **Inertial Measurement Unit (IMU)** is an electronic sensing device that measures motion using accelerometers and gyroscopes. Some modules also include a magnetometer. IMUs are commonly used in aircraft, smartphones, vehicles, motion-capture systems, and robotics to support motion tracking and orientation estimation.
 
